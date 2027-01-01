@@ -18,11 +18,12 @@ the ingest is the real `efmesh_ingest` code from `~/code/efmesh-ingest`, called 
 - `efsim/analysis.py`  accuracy, lag, suppression and airtime metrics
 - `efsim/abuse.py`     spoofing public gateway + floods, alerts through the real `MqttIngest._count`
 - `efsim/cgnat.py`     per-IP nftables limits (broker deploy/nftables-efmesh.nft) vs gateways sharing one IP
+- `compat/`            EF firmware x stock Meshtastic 2.5-2.8 matrix on simulated radios (see below)
 - `simtests/`          model unit tests;  `bugs/` failing test cases for efmesh-ingest issues (expected to FAIL)
 
 Run (uses the efmesh-ingest venv; waits for 1-min load < 12, runs under `nice -n 10`):
 
-    ./sim.sh -m pytest -q simtests        # 19 model tests
+    ./sim.sh -m pytest -q simtests        # 24 tests (19 model, 5 compat wire)
     ./sim.sh -m pytest -q bugs            # 4 ingest bug cases, all FAIL on efmesh-ingest a0ebf34
     ./runs.sh                             # every scenario in REPORT.md (~1 h on an idle Mac), out/*.json
     ./sim.sh run_cgnat.py                 # CGNAT / Starlink study, out/cgnat.json
@@ -32,4 +33,14 @@ Single run: `./sim.sh run_sim.py --fw efcell --bits 18 --name x [--no-pipeline] 
 EF27 as decided 12-22 (REPORT section 8): `--bits 19 --sec-own --sec-keepalive 1800 --smart-min-s 300
 --smart-min-m 200`; `--small-stages --xstage` adds two FAKE small stages and records where counted nodes stood.
 (`--help` lists the sensitivity knobs: hop limit, smart interval, range, gates, event mode).
-Seeds are fixed, so a rerun gives the same numbers. Docker is not used.
+Seeds are fixed, so a rerun gives the same numbers. Docker is not used, except by `compat/`.
+
+Compatibility (results and the rebase checklist: `efmesh/COMPATIBILITY.md` in efmesh-firmware):
+
+    ./sim.sh compat/static_checks.py      # wire format of the EF tree vs each release tag, out/compat/static.json
+    compat/run.sh [--versions 2.8.4]      # ~6 min/release, out/compat/matrix.md; takes the shared sim lock
+
+`compat/run.sh` runs the EF `native-macos` build under efmesh-app's loopback sandbox and the official
+`meshtastic/meshtasticd` images on `--internal` Docker networks (no RF, no LAN, no internet). Pull the
+images listed in `compat/matrix.py` first; the small relay image (`compat/relay/Dockerfile`, alpine +
+python3) is built on each run.
